@@ -262,6 +262,63 @@
       to { opacity: 1; }
     }
 
+    /* Context View Overlay */
+    #context-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      animation: fadeIn 0.15s ease;
+    }
+
+    body[data-theme="light"] #context-overlay {
+      background: rgba(255, 255, 255, 0.85);
+    }
+
+    #context-overlay.hidden {
+      display: none !important;
+    }
+
+    #context-text {
+      max-width: 700px;
+      width: 90%;
+      max-height: 70vh;
+      overflow-y: auto;
+      line-height: 1.7;
+      text-align: left;
+      padding: 2rem;
+    }
+
+    #context-text .ctx-current {
+      font-weight: bold;
+      color: #e74c3c;
+    }
+
+    body[data-theme="light"] #context-text .ctx-current {
+      color: #c0392b;
+    }
+
+    #context-controls {
+      margin-top: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.85rem;
+    }
+
+    #context-controls input[type="range"] {
+      width: 200px;
+    }
+
+    #context-radius-value {
+      min-width: 2em;
+      text-align: center;
+    }
+
     /* Mobile */
     @media (max-width: 600px) {
       #control-row {
@@ -305,9 +362,19 @@
         <label>WPM: <input type="range" id="wpm-slider" min="50" max="1000" value="300"><span id="wpm-value">300</span></label>
         <label>Font: <input type="range" id="font-slider" min="24" max="96" value="48"><span id="font-value">48px</span></label>
         <button id="orp-btn" title="Toggle ORP">ORP: On</button>
+        <button id="context-btn" title="Context view (C)">Context</button>
         <button id="theme-btn" title="Toggle theme">🌙</button>
         <button id="new-text-btn" title="Load new text (Esc)">New Text</button>
       </div>
+    </div>
+  </div>
+
+  <div id="context-overlay" class="hidden">
+    <div id="context-text"></div>
+    <div id="context-controls">
+      <span>Radius:</span>
+      <input type="range" id="context-radius-slider" min="1" max="100" value="25">
+      <span id="context-radius-value">25</span>
     </div>
   </div>
 
@@ -326,6 +393,8 @@
     let controlsTimeout = null;
     let pdfAvailable = false;
     let docxAvailable = false;
+    let contextVisible = false;
+    let contextRadius = 25;
 
     // ─── DOM refs ─────────────────────────────────────────────
     const inputScreen = document.getElementById('input-screen');
@@ -357,6 +426,11 @@
     const progressBarContainer = document.getElementById('progress-bar-container');
     const progressText = document.getElementById('progress-text');
     const controls = document.getElementById('controls');
+    const contextOverlay = document.getElementById('context-overlay');
+    const contextText = document.getElementById('context-text');
+    const contextRadiusSlider = document.getElementById('context-radius-slider');
+    const contextRadiusValue = document.getElementById('context-radius-value');
+    const contextBtn = document.getElementById('context-btn');
 
     // ─── CDN availability check ───────────────────────────────
     document.addEventListener('DOMContentLoaded', () => {
@@ -713,10 +787,97 @@
       jumpTo(ratio);
     });
 
+    // ─── Context View ─────────────────────────────────────────
+    function getContextFontSize(radius) {
+      // Linear interpolation across breakpoints
+      const breakpoints = [
+        { r: 1, size: 36 },
+        { r: 10, size: 32 },
+        { r: 30, size: 22 },
+        { r: 60, size: 16 },
+        { r: 100, size: 12 }
+      ];
+      if (radius <= breakpoints[0].r) return breakpoints[0].size;
+      if (radius >= breakpoints[breakpoints.length - 1].r) return breakpoints[breakpoints.length - 1].size;
+      for (let i = 0; i < breakpoints.length - 1; i++) {
+        const a = breakpoints[i], b = breakpoints[i + 1];
+        if (radius >= a.r && radius <= b.r) {
+          const t = (radius - a.r) / (b.r - a.r);
+          return Math.round(a.size + t * (b.size - a.size));
+        }
+      }
+      return 18;
+    }
+
+    function renderContext() {
+      if (!words.length) return;
+      const r = contextRadius;
+      const start = Math.max(0, currentIndex - r);
+      const end = Math.min(words.length - 1, currentIndex + r);
+
+      const fragments = [];
+      for (let i = start; i <= end; i++) {
+        if (i === currentIndex) {
+          fragments.push('<span class="ctx-current">' + escapeHtml(words[i]) + '</span>');
+        } else {
+          fragments.push(escapeHtml(words[i]));
+        }
+      }
+
+      contextText.innerHTML = fragments.join(' ');
+      contextText.style.fontSize = getContextFontSize(r) + 'px';
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function showContext() {
+      if (contextVisible) return;
+      if (isPlaying) pause();
+      contextVisible = true;
+      contextOverlay.classList.remove('hidden');
+      wordDisplay.style.visibility = 'hidden';
+      renderContext();
+    }
+
+    function hideContext() {
+      if (!contextVisible) return;
+      contextVisible = false;
+      contextOverlay.classList.add('hidden');
+      wordDisplay.style.visibility = '';
+    }
+
+    function toggleContext() {
+      contextVisible ? hideContext() : showContext();
+    }
+
+    contextBtn.addEventListener('click', toggleContext);
+
+    contextRadiusSlider.addEventListener('input', () => {
+      contextRadius = parseInt(contextRadiusSlider.value);
+      contextRadiusValue.textContent = contextRadius;
+      renderContext();
+    });
+
+    contextOverlay.addEventListener('click', (e) => {
+      // Close if clicking the backdrop (not the text or controls)
+      if (e.target === contextOverlay) hideContext();
+    });
+
     // ─── Keyboard shortcuts ───────────────────────────────────
     document.addEventListener('keydown', (e) => {
       if (readerScreen.classList.contains('hidden')) return;
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+      // If context view is open, only handle C and Escape
+      if (contextVisible) {
+        switch (e.code) {
+          case 'KeyC': e.preventDefault(); hideContext(); break;
+          case 'Escape': e.preventDefault(); hideContext(); break;
+        }
+        return;
+      }
 
       switch (e.code) {
         case 'Space': e.preventDefault(); toggle(); break;
@@ -724,6 +885,7 @@
         case 'ArrowRight': e.preventDefault(); forward(5); break;
         case 'ArrowUp': e.preventDefault(); adjustWpm(25); break;
         case 'ArrowDown': e.preventDefault(); adjustWpm(-25); break;
+        case 'KeyC': e.preventDefault(); toggleContext(); break;
         case 'Escape': e.preventDefault(); backToInput(); break;
       }
     });

@@ -37,6 +37,7 @@ The app also highlights the **Optimal Recognition Point (ORP)** — the characte
 | **Rewind** (⏪) | Jump back 5 words |
 | **Forward** (⏩) | Jump ahead 5 words |
 | **ORP: On/Off** | Toggle Optimal Recognition Point highlighting. When on, one letter per word is highlighted in red at the recognition sweet spot. When off, words display in a uniform color. |
+| **Context** | Open the context view — freezes playback and shows the current word highlighted in a paragraph of surrounding text. A radius slider (1–100) controls how many words of context are shown. Font size auto-scales with the radius. Press `C`, `Escape`, or click outside to dismiss. |
 | **Theme** (🌙/☀️) | Switch between dark and light mode |
 | **New Text** | Return to the input screen to load different text |
 
@@ -60,7 +61,8 @@ The thin bar at the top of the controls shows your position in the text. Click a
 | **Right Arrow** | Forward 5 words |
 | **Up Arrow** | Increase speed by 25 WPM |
 | **Down Arrow** | Decrease speed by 25 WPM |
-| **Escape** | Return to input screen |
+| **C** | Toggle context view |
+| **Escape** | Close context view / Return to input screen |
 
 ### Auto-Hide
 
